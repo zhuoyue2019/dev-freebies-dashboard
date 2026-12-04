@@ -488,15 +488,16 @@ function renderStats(){
   const $stats = $('#stats');
   $stats.innerHTML = '';
   const all = allResources();
-  const catTotal = all.filter(r=>r.category===state.category).length;
+  const inCat = r=>state.category==='all' || r.category===state.category;
+  const catTotal = all.filter(inCat).length;
   const data = [
     {key:'available', lbl:'可用资源', sub:'非停服清单', color:'#c6f24e', calc:r=>r.category!=='watchlist'},
-    {key:'noCard', lbl:'免信用卡', sub:'无需绑定银行卡', color:'#4fd8e6', calc:r=>!r.cardRequired},
-    {key:'alwaysFree', lbl:'永久免费', sub:'无到期时间', color:'#a89bff', calc:r=>r.alwaysFree},
+    {key:'noCard', lbl:'免信用卡', sub:'无需绑定银行卡', color:'#4fd8e6', calc:r=>r.category!=='watchlist' && !r.cardRequired},
+    {key:'alwaysFree', lbl:'永久免费', sub:'无到期时间', color:'#a89bff', calc:r=>r.category!=='watchlist' && r.alwaysFree},
     {key:'claimed', lbl:'我已上车', sub:'已标记收藏或上车', color:'#f5c451', calc:r=>isClaimed(r.id)}
   ];
   data.forEach(d=>{
-    const filtered = all.filter(r=>r.category===state.category && d.calc(r));
+    const filtered = all.filter(r=>inCat(r) && d.calc(r));
     const count = filtered.length;
     const pct = catTotal ? Math.round(count/catTotal*100) : 0;
     const el = document.createElement('div');
@@ -523,7 +524,7 @@ function renderCats(){
   $cats.innerHTML = '';
   Object.keys(CAT).forEach(k=>{
     const c = CAT[k];
-    const count = allResources().filter(r=>r.category===k).length;
+    const count = k==='all' ? allResources().length : allResources().filter(r=>r.category===k).length;
     const el = document.createElement('button');
     el.className = 'cat' + (state.category===k ? ' active':'');
     el.style.setProperty('--c', c.color);
@@ -566,8 +567,8 @@ function renderGrid(){
   const $foot = $('#footCount');
 
   const all = allResources();
-  const catRes = all.filter(r=>r.category===state.category);
-  const list = catRes.filter(matches).sort(sortList);
+  const catRes = state.category==='all' ? all : all.filter(r=>r.category===state.category);
+  const list = sortList(catRes.filter(matches));
 
   $grid.innerHTML = '';
   $title.innerHTML = `${CAT[state.category].label} <span class="tag">▸</span>`;
@@ -679,7 +680,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
   // Copy
   $('#btnCopy').addEventListener('click', ()=>{
     const all = allResources();
-    const list = all.filter(matches).sort(sortList);
+    const list = sortList(all.filter(matches));
     navigator.clipboard.writeText(JSON.stringify(list, null, 2)).then(()=>{
       toast(`已复制 ${list.length} 项 JSON`);
     });
@@ -718,9 +719,9 @@ document.addEventListener('DOMContentLoaded', ()=>{
       specs: fd.get('specs'),
       officialUrl: fd.get('officialUrl'),
       catchNote: fd.get('catchNote'),
-      cardRequired: fd.get('cardRequired')===true,
-      alwaysFree: fd.get('alwaysFree')===true,
-      noSleep: fd.get('noSleep')===true,
+      cardRequired: fd.get('cardRequired')==='on',
+      alwaysFree: fd.get('alwaysFree')==='on',
+      noSleep: fd.get('noSleep')==='on',
       durationLabel: fd.get('alwaysFree')==='on' ? '永久免费' : '限时/试用',
       sleepLabel: fd.get('noSleep')==='on' ? '不休眠' : '可能休眠',
       verifiedDate: new Date().toISOString().split('T')[0],
