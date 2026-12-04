@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>开发者薅羊毛仪表盘</title>
+<style>
+:root{
+  --bg:#0a0c10; --bg2:#0d1017;
+  --panel:#141821; --panel2:#1a2130;
+  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.15);
+  --text:#eef1f6; --muted:#9aa4b4; --faint:#5f6a7c;
+  --lime:#c6f24e; --cyan:#4fd8e6; --amber:#f5c451; --coral:#ff7a6b; --violet:#a89bff;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Code",Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--bg); color:var(--text); font-family:var(--sans);
+  font-size:15px; line-height:1.55; -webkit-font-smoothing:antialiased;
+  overflow-x:hidden;
+}
+a{color:inherit}
+::selection{background:rgba(198,242,78,.28); color:#fff}
+::-webkit-scrollbar{width:11px;height:11px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#232b39;border-radius:20px;border:3px solid var(--bg)}
+::-webkit-scrollbar-thumb:hover{background:#33405a}
+.mono{font-family:var(--mono)}
+
+/* ambient background */
+.bg{position:fixed;inset:0;z-index:-2;pointer-events:none}
+.bg-grid{
+  background-image:linear-gradient(rgba(198,242,78,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(198,242,78,.045) 1px,transparent 1px);
+  background-size:46px 46px;
+  -webkit-mask-image:radial-gradient(circle at 50% -5%,#000 0%,transparent 72%);
+  mask-image:radial-gradient(circle at 50% -5%,#000 0%,transparent 72%);
+}
+.bg-glow{
+  background:
+    radial-gradient(620px 420px at 10% -4%,rgba(198,242,78,.14),transparent 70%),
+    radial-gradient(720px 520px at 96% 2%,rgba(79,216,230,.11),transparent 70%),
+    radial-gradient(640px 520px at 82% 108%,rgba(168,155,255,.09),transparent 70%);
+}
+.bg-scan{
+  background:linear-gradient(180deg,transparent 0%,rgba(198,242,78,.05) 50%,transparent 100%);
+  background-size:100% 240px; animation:scan 9s linear infinite; opacity:.5;
+}
+@keyframes scan{0%{background-position:0 -240px}100%{background-position:0 120vh}}
+.bg-noise{
+  opacity:.045; mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.pulse{position:absolute;border-radius:50%;background:var(--lime);filter:blur(1px);
+  box-shadow:0 0 12px 2px rgba(198,242,78,.55);animation:float 9s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-26px);opacity:.95}}
+
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,4vw,40px)}
+
+/* masthead */
+.masthead{padding:clamp(30px,5vw,58px) 0 18px;position:relative}
+.masthead::before{content:"";position:absolute;right:6%;top:34px;width:180px;height:180px;
+  background:radial-gradient(circle,rgba(198,242,78,.16),transparent 70%);z-index:-1}
+.eyebrow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-family:var(--mono);
+  font-size:12px;letter-spacing:.14em;color:var(--lime);text-transform:uppercase}
+.eyebrow .dot{width:8px;height:8px;border-radius:50%;background:var(--lime);
+  box-shadow:0 0 0 0 rgba(198,242,78,.6);animation:pulse 2.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(198,242,78,.55)}70%{box-shadow:0 0 0 8px rgba(198,242,78,0)}100%{box-shadow:0 0 0 0 rgba(198,242,78,0)}}
+.eyebrow .sep{color:var(--faint)}
+.eyebrow .meta{color:var(--muted);letter-spacing:.06em}
+.title{font-family:var(--mono);font-weight:700;line-height:1.02;letter-spacing:-.02em;
+  font-size:clamp(2.3rem,6.4vw,4.3rem);margin:.32em 0 .28em}
+.title .t2{color:var(--lime);text-shadow:0 0 34px rgba(198,242,78,.32)}
+.lede{max-width:64ch;color:var(--muted);font-size:clamp(1rem,1.6vw,1.12rem);margin:0}
+.lede b{color:var(--text);font-weight:600}
+.lede .hl{color:var(--cyan)}
+
+/* controls */
+.controls{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{font-family:var(--mono);font-size:13px;letter-spacing:.02em;cursor:pointer;
+  border:1px solid var(--line2);background:var(--panel);color:var(--text);
+  padding:10px 15px;border-radius:9px;display:inline-flex;align-items:center;gap:8px;
+  transition:transform .16s,border-color .16s,background .16s,box-shadow .16s;white-space:nowrap}
+.btn:hover{transform:translateY(-2px);border-color:var(--lime);box-shadow:0 8px 22px -12px rgba(198,242,78,.5)}
+.btn:active{transform:translateY(0)}
+.btn .ic{font-size:15px;line-height:1}
+.btn.primary{background:var(--lime);color:#0a0c10;border-color:var(--lime);font-weight:700}
+.btn.primary:hover{box-shadow:0 10px 26px -10px rgba(198,242,78,.7)}
+.btn.ghost{background:transparent}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0 8px}
+.stat{position:relative;overflow:hidden;text-align:left;cursor:pointer;
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 16px;
+  transition:transform .2s,border-color .2s,box-shadow .2s}
+.stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c);opacity:.85}
+.stat:hover{transform:translateY(-3px);border-color:var(--line2);box-shadow:0 16px 34px -20px rgba(0,0,0,.8)}
+.stat.active{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 16px 34px -20px rgba(0,0,0,.8)}
+.stat .num{font-family:var(--mono);font-weight:700;font-size:clamp(2rem,4vw,2.7rem);
+  line-height:1;color:var(--c);letter-spacing:-.02em}
+.stat .lbl{margin-top:10px;font-size:13.5px;color:var(--text);font-weight:600}
+.stat .sub{margin-top:3px;font-size:11.5px;color:var(--faint);font-family:var(--mono)}
+.stat .bar{margin-top:12px;height:4px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden}
+.stat .bar i{display:block;height:100%;width:0;background:var(--c);transition:width .9s cubic-bezier(.2,.8,.2,1)}
+
+/* toolbar */
+.toolbar{position:sticky;top:0;z-index:20;margin-top:14px;padding:12px 0;
+  background:linear-gradient(var(--bg) 78%,transparent);backdrop-filter:blur(6px)}
+.toolbar .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.search{flex:1 1 260px;position:relative;display:flex;align-items:center}
+.search .mag{position:absolute;left:13px;color:var(--faint);font-size:15px}
+.search input{width:100%;font-family:var(--sans);font-size:14px;color:var(--text);
+  background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 14px 11px 36px;
+  transition:border-color .16s,box-shadow .16s}
+.search input:focus{outline:none;border-color:var(--lime);box-shadow:0 0 0 3px rgba(198,242,78,.14)}
+.search input::placeholder{color:var(--faint)}
+select.sort{font-family:var(--mono);font-size:13px;color:var(--text);background:var(--panel);
+  border:1px solid var(--line);border-radius:10px;padding:11px 12px;cursor:pointer}
+select.sort:focus{outline:none;border-color:var(--lime)}
+.chiprow{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
+.chip{font-family:var(--mono);font-size:12px;cursor:pointer;user-select:none;
+  border:1px solid var(--line);background:transparent;color:var(--muted);
+  padding:7px 12px;border-radius:20px;transition:all .16s;display:inline-flex;align-items:center;gap:6px}
+.chip:hover{border-color:var(--line2);color:var(--text)}
+.chip.on{background:rgba(198,242,78,.12);border-color:var(--lime);color:var(--lime)}
+.chip .sw{width:9px;height:9px;border-radius:50%;border:1px solid var(--faint)}
+.chip.on .sw{background:var(--lime);border-color:var(--lime);box-shadow:0 0 8px rgba(198,242,78,.6)}
+
+/* category rail */
+.cats{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;padding-bottom:6px}
+.cat{font-family:var(--mono);font-size:12.5px;cursor:pointer;user-select:none;
+  border:1px solid var(--line);background:var(--panel);color:var(--muted);
+  padding:9px 14px;border-radius:10px;display:inline-flex;align-items:center;gap:9px;
+  transition:all .18s;position:relative}
+.cat:hover{color:var(--text);border-color:var(--line2);transform:translateY(-2px)}
+.cat.active{color:#0a0c10;background:var(--c);border-color:var(--c);font-weight:700}
+.cat .cd{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.cat.active .cd{background:#0a0c10}
+.cat .n{font-size:11px;opacity:.7}
+.cat.active .n{opacity:.8}
+
+/* section head */
+.sec-head{display:flex;flex-wrap:wrap;gap:14px;align-items:baseline;justify-content:space-between;
+  margin:26px 0 16px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.sec-head h2{font-family:var(--mono);font-size:1.35rem;font-weight:700;margin:0;letter-spacing:-.01em}
+.sec-head h2 .tag{color:var(--lime)}
+.sec-head .count{font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+.sec-head .count b{color:var(--lime);font-size:15px}
+
+/* grid + cards */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:18px;display:flex;flex-direction:column;gap:12px;
+  transition:transform .22s,border-color .22s,box-shadow .22s;overflow:hidden}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c);
+  transform:scaleY(0);transform-origin:top;transition:transform .28s}
+.card:hover{transform:translateY(-4px);border-color:var(--line2);box-shadow:0 22px 44px -24px rgba(0,0,0,.85)}
+.card:hover::before{transform:scaleY(1)}
+.card.claimed{border-color:rgba(198,242,78,.4);background:linear-gradient(180deg,rgba(198,242,78,.05),var(--panel) 40%)}
+.card.fav::after{content:"★";position:absolute;top:14px;right:16px;font-size:15px;color:var(--amber);
+  text-shadow:0 0 14px rgba(245,196,81,.6)}
+.c-head{display:flex;align-items:flex-start;gap:10px}
+.c-name{font-size:1.12rem;font-weight:700;line-height:1.25;letter-spacing:-.01em}
+.c-sub{color:var(--muted);font-size:13px;margin-top:5px}
+.c-specs{font-family:var(--mono);font-size:12px;color:var(--text);background:var(--bg2);
+  border:1px solid var(--line);border-left:2px solid var(--c);border-radius:8px;
+  padding:9px 11px;line-height:1.5}
+.c-badges{display:flex;flex-wrap:wrap;gap:6px}
+.badge{font-family:var(--mono);font-size:10.5px;letter-spacing:.02em;padding:4px 8px;border-radius:6px;
+  border:1px solid var(--line);color:var(--muted);background:var(--bg2)}
+.badge.ok{color:var(--lime);border-color:rgba(198,242,78,.4);background:rgba(198,242,78,.08)}
+.badge.warn{color:var(--coral);border-color:rgba(255,122,107,.4);background:rgba(255,122,107,.08)}
+.badge.info{color:var(--cyan);border-color:rgba(79,216,230,.4);background:rgba(79,216,230,.08)}
+.badge.neutral{color:var(--muted)}
+.badge.warn2{color:var(--amber);border-color:rgba(245,196,81,.4);background:rgba(245,196,81,.08)}
+.c-catch{font-size:12.5px;color:var(--muted);border-left:2px solid var(--amber);
+  padding-left:11px;line-height:1.55}
+.c-catch b{color:var(--amber);font-weight:600;font-family:var(--mono);font-size:11px;letter-spacing:.05em}
+.c-detail{display:none;font-size:12px;color:var(--faint);border-top:1px dashed var(--line);
+  padding-top:11px;display:flex;flex-direction:column;gap:6px}
+.card.open .c-detail{display:flex}
+.c-detail a{color:var(--cyan);text-decoration:none;border-bottom:1px dotted rgba(79,216,230,.5)}
+.c-detail a:hover{border-bottom-style:solid}
+.c-detail .src{font-family:var(--mono);font-size:11px;word-break:break-all}
+.c-actions{margin-top:auto;display:flex;gap:8px;flex-wrap:wrap;padding-top:4px}
+.act{font-family:var(--mono);font-size:12px;cursor:pointer;border-radius:8px;padding:8px 11px;
+  border:1px solid var(--line);background:var(--bg2);color:var(--muted);
+  transition:all .16s;display:inline-flex;align-items:center;gap:6px}
+.act:hover{color:var(--text);border-color:var(--line2);transform:translateY(-1px)}
+.act.fav.on{color:var(--amber);border-color:rgba(245,196,81,.5);background:rgba(245,196,81,.1)}
+.act.claim.on{color:#0a0c10;background:var(--lime);border-color:var(--lime);font-weight:700}
+.act.go{color:var(--cyan);border-color:rgba(79,216,230,.35)}
+.act.go:hover{background:rgba(79,216,230,.1);border-color:var(--cyan)}
+.act.toggle{margin-left:auto;color:var(--faint);border-style:dashed}
+.act.toggle:hover{color:var(--text)}
+.act.toggle .ar{transition:transform .2s}
+.card.open .act.toggle .ar{transform:rotate(90deg)}
+.reveal{opacity:0;transform:translateY(18px)}
+.reveal.in{opacity:1;transform:none;transition:opacity .55s,transform .55s}
+
+/* empty */
+.empty{display:none;text-align:center;padding:60px 20px;color:var(--faint);
+  border:1px dashed var(--line);border-radius:16px}
+.empty.show{display:block}
+.empty .big{font-family:var(--mono);font-size:1.4rem;color:var(--muted);margin-bottom:8px}
+
+/* footer */
+footer{margin-top:56px;border-top:1px solid var(--line);padding:34px 0 46px;color:var(--muted)}
+.f-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:30px}
+footer h4{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--faint);margin:0 0 12px}
+.f-src a{color:var(--cyan);text-decoration:none;font-family:var(--mono);font-size:13px}
+.f-src a:hover{text-decoration:underline}
+.f-src p{margin:0 0 8px;font-size:13px}
+.f-note{border:1px solid rgba(255,122,107,.35);background:rgba(255,122,107,.06);
+  border-radius:12px;padding:14px 16px;font-size:13px;color:var(--text);line-height:1.6}
+.f-note b{color:var(--coral)}
+.f-foot{margin-top:26px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;
+  font-family:var(--mono);font-size:11.5px;color:var(--faint);border-top:1px solid var(--line);padding-top:18px}
+
+/* modal */
+.modal{position:fixed;inset:0;z-index:100;display:none;align-items:flex-start;justify-content:center;
+  padding:5vh 16px;overflow-y:auto;background:rgba(6,8,12,.72);backdrop-filter:blur(4px)}
+.modal.open{display:flex;animation:fade .2s}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.modal-box{width:100%;max-width:560px;background:var(--panel);border:1px solid var(--line2);
+  border-radius:16px;padding:26px;box-shadow:0 40px 80px -30px rgba(0,0,0,.9);
+  animation:pop .28s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes pop{from{opacity:0;transform:translateY(20px) scale(.98)}to{opacity:1;transform:none}}
+.modal-box h3{font-family:var(--mono);font-size:1.3rem;margin:0 0 4px}
+.modal-box .msub{color:var(--muted);font-size:13px;margin:0 0 20px}
+.field{margin-bottom:14px}
+.field label{display:block;font-family:var(--mono);font-size:11.5px;letter-spacing:.04em;
+  color:var(--muted);margin-bottom:6px}
+.field input[type=text],.field input[type=url],.field select,.field textarea{
+  width:100%;font-family:var(--sans);font-size:14px;color:var(--text);background:var(--bg2);
+  border:1px solid var(--line);border-radius:9px;padding:10px 12px;transition:border-color .16s,box-shadow .16s}
+.field textarea{resize:vertical;min-height:64px;font-family:var(--sans)}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--lime);
+  box-shadow:0 0 0 3px rgba(198,242,78,.14)}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.chk{display:flex;align-items:center;gap:9px;font-size:13px;cursor:pointer;
+  border:1px solid var(--line);border-radius:9px;padding:10px 12px;transition:all .16s}
+.chk:hover{border-color:var(--line2)}
+.chk input{accent-color:var(--lime);width:16px;height:16px;cursor:pointer}
+.chk:has(input:checked){border-color:rgba(198,242,78,.5);background:rgba(198,242,78,.07);color:var(--lime)}
+.m-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:22px}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:200;
+  background:var(--panel2);border:1px solid var(--lime);color:var(--text);
+  font-family:var(--mono);font-size:13px;padding:12px 18px;border-radius:10px;
+  box-shadow:0 20px 40px -18px rgba(0,0,0,.9);opacity:0;pointer-events:none;transition:all .3s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* responsive */
+@media(max-width:960px){.grid{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(2,1fr)}.f-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.f2{grid-template-columns:1fr}.checks{grid-template-columns:1fr}}
+@media(max-width:420px){.stats{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.reveal{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div class="bg bg-grid"></div>
+<div class="bg bg-glow"></div>
+<div class="bg bg-scan"></div>
+<div class="bg bg-noise"></div>
+
+<div class="wrap">
+  <header class="masthead">
+    <div class="eyebrow">
+      <span class="dot"></span>
+      <span>DEV FREEBIE DASHBOARD</span>
+      <span class="sep">/</span>
+      <span class="meta">2026.12 实测校准</span>
+    </div>
+    <h1 class="title">开发者<span class="t2">薅羊毛</span>仪表盘</h1>
+    <p class="lede">聚合 <b>GitHub 高星清单</b>与<b>实测文档</b>，追踪免费 <span class="hl">VPS</span> / <span class="hl">LLM API</span> / <span class="hl">公共 API</span>，附停服缩水避坑指南。状态实时持久化，刷新不丢。</p>
+    <div class="controls">
+      <button class="btn primary" id="btnCopy"><span class="ic">⧉</span>复制 JSON</button>
+      <button class="btn" id="btnExport"><span class="ic">↓</span>导出备份</button>
+      <button class="btn ghost" id="btnAdd"><span class="ic">＋</span>添加羊毛</button>
+    </div>
+  </header>
+
+  <section class="stats" id="stats"></section>
+
+  <div class="toolbar">
+    <div class="row">
+      <div class="search">
+        <span class="mag">⌕</span>
+        <input id="search" type="text" placeholder="搜索名称 / 简介 / 配置 / 注意…" autocomplete="off">
+      </div>
+      <select class="sort" id="sort">
+        <option value="default">默认排序</option>
+        <option value="nocard">免卡优先</option>
+        <option value="az">按名称 A-Z</option>
+      </select>
+    </div>
+    <div class="chiprow" id="filters"></div>
+    <div class="cats" id="cats"></div>
+  </div>
+
+  <section>
+    <div class="sec-head">
+      <h2 id="secTitle">全部资源 <span class="tag">▸</span></h2>
+      <span class="count">显示 <b id="shownCount">0</b> / <span id="totalCount">0</span> 项</span>
+    </div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty">
+      <div class="big">没有匹配的资源</div>
+      <div>试试调整搜索词或筛选开关</div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="f-grid">
+      <div class="f-src">
+        <h4>数据来源</h4>
+        <p>GitHub 高星清单：<a href="https://github.com/ripienaar/free-for-dev" target="_blank" rel="noopener">free-for-dev</a> · <a href="https://github.com/raullenchai/free-llm-api-resources" target="_blank" rel="noopener">free-llm-api-resources</a> · <a href="https://github.com/public-apis/public-apis" target="_blank" rel="noopener">public-apis</a></p>
+        <p>以及 2026 年各云厂商 / API 平台的实测文档与社区反馈。</p>
+      </div>
+      <div class="f-note">
+        <b>风险提示：</b>免费额度可能随时调整、缩水或停服。请务必在云厂商控制台设置<b>费用告警</b>与用量上限，避免意外扣费。
+      </div>
+    </div>
+    <div class="f-foot">
+      <span>DEV FREEBIE DASHBOARD · 单文件 · 无外部依赖</span>
+      <span id="footCount"></span>
+    </div>
+  </footer>
+</div>
+
+<!-- modal -->
+<div class="modal" id="modal">
+  <div class="modal-box">
+    <h3>添加羊毛</h3>
+    <p class="msub">手动收录一条资源，提交后加入列表并保存到本地。</p>
+    <form id="addForm">
+      <div class="field">
+        <label>名称 *</label>
+        <input type="text" name="name" required placeholder="例如：某云免费试用">
+      </div>
+      <div class="f2">
+        <div class="field">
+          <label>分类</label>
+          <select name="category">
+            <option value="vps">免费 VPS / 云主机</option>
+            <option value="llm">免费 AI / LLM API</option>
+            <option value="api">免费公共 API</option>
+            <option value="watchlist">停服 / 缩水避坑</option>
+            <option value="repos">GitHub 开源源</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>官网链接</label>
+          <input type="url" name="officialUrl" placeholder="https://…">
+        </div>
+      </div>
+      <div class="field">
+        <label>简介</label>
+        <input type="text" name="subtitle" placeholder="一句话说明">
+      </div>
+      <div class="field">
+        <label>配置</label>
+        <input type="text" name="specs" placeholder="例如：2C 4G · 40G SSD">
+      </div>
+      <div class="field">
+        <label>注意</label>
+        <textarea name="catchNote" placeholder="续费 / 限额 / 需绑卡等注意事项"></textarea>
+      </div>
+      <div class="checks">
+        <label class="chk"><input type="checkbox" name="cardRequired">需要绑卡</label>
+        <label class="chk"><input type="checkbox" name="alwaysFree">永久免费</label>
+        <label class="chk"><input type="checkbox" name="noSleep">无休眠</label>
+      </div>
+      <div class="m-actions">
+        <button type="button" class="btn ghost" id="btnCancel">取消</button>
+        <button type="submit" class="btn primary">保存并加入列表</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== 数据占位：由 __RESOURCES_JSON__ 注入，每项字段见需求 ===== */
+const RESOURCES = [{"id": "oracle-oci", "category": "vps", "name": "Oracle Cloud Always Free", "subtitle": "甲骨文云永久免费", "specs": "2 Arm OCPUs / 12 GB RAM + 2× AMD 微型实例 (1/8 OCPU, 1 GB)；200 GB 块存储，每月 10 TB 出站流量", "cardRequired": true, "alwaysFree": true, "noSleep": true, "durationLabel": "永久免费", "sleepLabel": "不休眠", "catchNote": "2026年6月15日起 Arm 免费额度已由 4C/24G 减半至 2C/12G；热门区常缺货；长期低负载闲置实例可能被回收。", "officialUrl": "https://www.oracle.com/cloud/free/", "sourceUrl": "https://www.mrplanb.com/datacenter/free-vps-tiers", "verifiedDate": "2026-11-28"}, {"id": "gcp-e2", "category": "vps", "name": "Google Cloud (e2-micro)", "subtitle": "GCP 永久免费轻量机", "specs": "1× e2-micro（2 vCPU 共享 / 0.25 持续，1 GB RAM）；30 GB 标准持久盘；每月 1 GB 北美出站流量", "cardRequired": true, "alwaysFree": true, "noSleep": true, "durationLabel": "永久免费", "sleepLabel": "不休眠", "catchNote": "仅限美国 3 个区域（us-west1、us-central1、us-east1）；超出 1 GB 出站流量（含中国/澳洲方向）单独计费。", "officialUrl": "https://cloud.google.com/free", "sourceUrl": "https://www.mrplanb.com/datacenter/free-vps-tiers", "verifiedDate": "2026-11-28"}, {"id": "render-free", "category": "vps", "name": "Render Web Services", "subtitle": "免卡 Git 托管后端", "specs": "每月 750 实例小时，512 MB RAM，每月 5 GB 带宽（支持 Docker 与自动部署）", "cardRequired": false, "alwaysFree": true, "noSleep": false, "durationLabel": "永久免费", "sleepLabel": "15分钟闲置休眠", "catchNote": "2026年4月免费带宽由 100 GB 下调至 5 GB；无流量 15 分钟后休眠（冷启动约 1 分钟）；不提供 SSH。", "officialUrl": "https://render.com/pricing", "sourceUrl": "https://snapdeploy.dev/state-of-free-hosting", "verifiedDate": "2026-09-28"}, {"id": "zeabur-free", "category": "vps", "name": "Zeabur Free Plan", "subtitle": "免卡容器与全栈托管", "specs": "免信用卡注册即用，支持常见语言与容器一键部署，适合个人开发测试", "cardRequired": false, "alwaysFree": true, "noSleep": false, "durationLabel": "永久免费", "sleepLabel": "闲置自动休眠", "catchNote": "免费版无 SLA 保障，不支持数据库自动备份与日志转发，无流量时会自动休眠。", "officialUrl": "https://zeabur.com/pricing", "sourceUrl": "https://zeabur.com/docs/en-US/pricing/free-plan", "verifiedDate": "2026-06-22"}, {"id": "railway-free", "category": "vps", "name": "Railway (Trial + Free)", "subtitle": "先 $5 试用后每月 $1 额度", "specs": "新账号免卡获 $5（30天有效，最高 2 vCPU / 1 GB RAM）；之后转 Free 计划每月 $1 额度", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "额度制续期", "sleepLabel": "耗尽即停机", "catchNote": "一旦 $5 试用或每月 $1 额度耗尽，容器将直接停止运行（数据保留 30 天）。", "officialUrl": "https://railway.com/pricing", "sourceUrl": "https://snapdeploy.dev/state-of-free-hosting", "verifiedDate": "2026-09-28"}, {"id": "azure-free", "category": "vps", "name": "Microsoft Azure Free", "subtitle": "12个月免费 VM + $200 赠金", "specs": "12 个月每月 750 小时 B1s / B2pts v2 (Arm) / B2ats v2 (AMD) 虚拟机 + 首月 $200 赠金", "cardRequired": true, "alwaysFree": false, "noSleep": true, "durationLabel": "限时 12 个月", "sleepLabel": "不休眠", "catchNote": "$200 赠金仅 30 天有效，VM 免费期 12 个月后停止；学生认证可免卡领 $100/12个月。", "officialUrl": "https://azure.microsoft.com/en-us/free/", "sourceUrl": "https://www.mrplanb.com/datacenter/free-vps-tiers", "verifiedDate": "2026-11-28"}, {"id": "aws-free", "category": "vps", "name": "AWS Free Plan", "subtitle": "新账号最高 $200 赠金计划", "specs": "$100 初始赠金 + 完成新手任务最高再得 $100（已于 2025年7月取消传统 12 个月 t2.micro）", "cardRequired": true, "alwaysFree": false, "noSleep": true, "durationLabel": "限时 6 个月", "sleepLabel": "不休眠", "catchNote": "6 个月到期或赠金耗尽后直接停服，90 天内需升级付费才可恢复数据。", "officialUrl": "https://aws.amazon.com/free/", "sourceUrl": "https://www.mrplanb.com/datacenter/free-vps-tiers", "verifiedDate": "2026-11-28"}, {"id": "koyeb-free", "category": "vps", "name": "Koyeb Free Tier", "subtitle": "全球边缘容器托管", "specs": "免费 Web 服务与容器部署，全球多区域边缘节点", "cardRequired": true, "alwaysFree": true, "noSleep": false, "durationLabel": "永久免费", "sleepLabel": "1小时闲置休眠", "catchNote": "2026年2月起新增 $29 信用卡预授权验证门槛；闲置 1 小时后休眠。", "officialUrl": "https://www.koyeb.com/pricing", "sourceUrl": "https://snapdeploy.dev/state-of-free-hosting", "verifiedDate": "2026-09-28"}, {"id": "cf-pages", "category": "vps", "name": "Cloudflare Pages & Workers", "subtitle": "静态网站 + 边缘无服务器函数", "specs": "Pages 无限带宽静态托管；Workers 免费版每天 100,000 次请求", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "永久免费", "sleepLabel": "零冷启动/不休眠", "catchNote": "仅适用于静态前端、API 代理与边缘无状态函数，不能作为完整 Linux VPS 运行后台守护进程。", "officialUrl": "https://workers.cloudflare.com/", "sourceUrl": "https://snapdeploy.dev/state-of-free-hosting", "verifiedDate": "2026-09-28"}, {"id": "groq-api", "category": "llm", "name": "Groq Cloud API", "subtitle": "LPU 极速推理 (500+ tok/s)", "specs": "30 RPM；Llama 3.1 8B 达 14,400 RPD (6k TPM)；Llama 3.3 70B & Llama 4 Scout 达 1,000 RPD", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "永久免费", "sleepLabel": "随时可用", "catchNote": "长上下文场景容易触及 TPM 上限（6,000–30,000 TPM），按组织维度限流。", "officialUrl": "https://console.groq.com/", "sourceUrl": "https://www.grizzlypeaksoftware.com/articles/p/groq-api-free-tier-limits-in-2026-what-you-actually-get-uwysd6mb", "verifiedDate": "2026-03-27"}, {"id": "gemini-ai", "category": "llm", "name": "Google AI Studio (Gemini)", "subtitle": "Flash 系列高额度免费接口", "specs": "Flash 系列约 15 RPM、500–1,500 RPD、约 100 万 TPM，支持多模态与长上下文", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "永久免费", "sleepLabel": "随时可用", "catchNote": "2026年4月起 Pro 系列已移至付费层；免费层输入内容可能用于改进模型，敏感数据需用 Vertex AI。", "officialUrl": "https://aistudio.google.com/", "sourceUrl": "https://www.activepieces.com/blog/gemini-api-pricing-2026-every-model-tokens-limits", "verifiedDate": "2026-11-15"}, {"id": "openrouter-free", "category": "llm", "name": "OpenRouter (:free 路由)", "subtitle": "聚合多款开源免费模型", "specs": "20 RPM，每日 50 次请求（累计充值 $10 后提升至 1,000 RPD）；含 Nemotron、GPT-OSS、MiniMax M2.5 等", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "永久免费", "sleepLabel": "随时可用", "catchNote": "所有 :free 模型共享每日 50 次总配额，适合轻量测试与路由兜底。", "officialUrl": "https://openrouter.ai/", "sourceUrl": "https://github.com/raullenchai/free-llm-api-resources", "verifiedDate": "2026-11-30"}, {"id": "cf-workers-ai", "category": "llm", "name": "Cloudflare Workers AI", "subtitle": "每日 10,000 Neurons 边缘推理", "specs": "每日 10,000 Neurons 免费额度（UTC 00:00 重置），约可跑 ~860 次轻量请求或 ~37 次大模型请求", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "永久免费", "sleepLabel": "随时可用", "catchNote": "部分前沿模型（如 DeepSeek V4、Kimi K2.6/2.7）需绑定付费计划或预付 AI Gateway 额度。", "officialUrl": "https://developers.cloudflare.com/workers-ai/platform/pricing/", "sourceUrl": "https://developers.cloudflare.com/workers-ai/platform/pricing/", "verifiedDate": "2026-11-18"}, {"id": "github-models", "category": "llm", "name": "GitHub Models (Copilot Free)", "subtitle": "GitHub 账号直连多款大模型", "specs": "低阶模型 15 RPM / 150 RPD；高阶模型 10 RPM / 50 RPD；DeepSeek-R1 1 RPM / 8 RPD", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "永久免费", "sleepLabel": "随时可用", "catchNote": "单次限制 8,000 输入 / 4,000 输出 tokens，并发限制 2–5 路，仅适合开发调试。", "officialUrl": "https://github.com/marketplace/models", "sourceUrl": "https://medium.com/towardsdev/free-llm-apis-in-2026-gemini-mistral-cerebras-cloudflare-github-models-real-limits-903ddafbe33a", "verifiedDate": "2026-10-19"}, {"id": "mistral-free", "category": "llm", "name": "Mistral (La Plateforme)", "subtitle": "Experiment 免费层 & Codestral", "specs": "实测约 2,000 RPD，涵盖 Mistral 系列及编程专用模型 Codestral", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "永久免费", "sleepLabel": "随时可用", "catchNote": "需要手机号验证，且免费 Experiment 计划需同意数据用于模型训练，每秒并发限制较严。", "officialUrl": "https://console.mistral.ai/", "sourceUrl": "https://www.activepieces.com/blog/mistral-api-free-tier-limits-models-credits-2026", "verifiedDate": "2026-11-10"}, {"id": "nvidia-nim", "category": "llm", "name": "NVIDIA NIM API", "subtitle": "英伟达开发者免费推理试用", "specs": "支持主流开源权重模型推理，兼容 OpenAI SDK 格式", "cardRequired": false, "alwaysFree": false, "noSleep": true, "durationLabel": "免费试用配额", "sleepLabel": "随时可用", "catchNote": "目录标称 40 RPM，但社区实测重型模型（如 DeepSeek V4/Kimi）在 2–4 RPM 即可能触发 429 限流。", "officialUrl": "https://build.nvidia.com/", "sourceUrl": "https://forums.developer.nvidia.com/t/feedback-publish-real-per-model-limits-5-rpm-that-works-beats-40-rpm-that-429s/382540", "verifiedDate": "2026-09-06"}, {"id": "hf-inference", "category": "llm", "name": "HuggingFace Inference", "subtitle": "每月 $0.10 免费 Serverless 额度", "specs": "每月 $0.10 免费推理额度，支持 <10GB 的开源模型 Serverless 调用", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "每月重置", "sleepLabel": "冷启动延迟", "catchNote": "额度较小，超过 10GB 的大型模型通常不支持免费 Serverless 推理。", "officialUrl": "https://huggingface.co/inference-api", "sourceUrl": "https://github.com/raullenchai/free-llm-api-resources", "verifiedDate": "2026-11-30"}, {"id": "cerebras-trial", "category": "llm", "name": "Cerebras Inference", "subtitle": "30 天 $5 试用额度 (高吞吐)", "specs": "绑定支付方式后赠 $5（30 天有效），试用期 5 RPM、每日最高 100 万 tokens", "cardRequired": true, "alwaysFree": false, "noSleep": true, "durationLabel": "限时 30 天", "sleepLabel": "随时可用", "catchNote": "官方已明确无自动续期的永久免费层，且免费模型目录曾大幅缩减。", "officialUrl": "https://cloud.cerebras.ai/", "sourceUrl": "https://medium.com/towardsdev/free-llm-apis-in-2026-gemini-mistral-cerebras-cloudflare-github-models-real-limits-903ddafbe33a", "verifiedDate": "2026-10-19"}, {"id": "jsonplaceholder", "category": "api", "name": "JSONPlaceholder", "subtitle": "免鉴权 REST 测试模拟 API", "specs": "无需 API Key，提供 posts、comments、users 等标准 RESTful 模拟接口，适合前端原型联调", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "永久免费", "sleepLabel": "随时可用", "catchNote": "仅返回固定模拟数据，POST/PUT 请求不会真正持久化到服务端。", "officialUrl": "https://jsonplaceholder.typicode.com/", "sourceUrl": "https://github.com/conduktor/public-streaming-api", "verifiedDate": "2026-11-30"}, {"id": "rest-countries", "category": "api", "name": "REST Countries API", "subtitle": "全球国家/货币/语言数据", "specs": "无需认证，返回各国国旗、货币代码、时区、语言与人口等完整 JSON 元数据", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "永久免费", "sleepLabel": "随时可用", "catchNote": "建议本地缓存结果，避免高频轮询触发公共节点限流。", "officialUrl": "https://restcountries.com/", "sourceUrl": "https://github.com/conduktor/public-streaming-api", "verifiedDate": "2026-11-30"}, {"id": "ipify-api", "category": "api", "name": "ipify & ip-api.com", "subtitle": "公网 IP 与地理位置查询", "specs": "ipify 免费返回公网 IP JSON；ip-api.com 支持免 Key 非商用 IP 地理定位查询", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "永久免费", "sleepLabel": "随时可用", "catchNote": "ip-api.com 免费版仅限非商业用途且仅支持 HTTP，生产 HTTPS 建议用 IPinfo 免费层。", "officialUrl": "https://www.ipify.org/", "sourceUrl": "https://github.com/gaupoit/free-apis-collection", "verifiedDate": "2026-11-30"}, {"id": "openweather", "category": "api", "name": "OpenWeather / WeatherAPI", "subtitle": "全球天气预报与气象 API", "specs": "注册获取 API Key 即可免费调用实时天气、未来预报与基础天文数据", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "永久免费", "sleepLabel": "随时可用", "catchNote": "新申请的 OpenWeather API Key 可能需要数十分钟激活生效；高频商用需升级。", "officialUrl": "https://openweathermap.org/api", "sourceUrl": "https://github.com/gaupoit/free-apis-collection", "verifiedDate": "2026-11-30"}, {"id": "coingecko", "category": "api", "name": "CoinGecko & ExchangeRate-API", "subtitle": "加密货币行情与法币汇率", "specs": "提供实时数字货币价格、市值排行及全球法币汇率转换免费接口", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "永久免费", "sleepLabel": "随时可用", "catchNote": "免费层有分钟级速率限制，行情面板建议配合前端/服务端缓存使用。", "officialUrl": "https://www.coingecko.com/en/api", "sourceUrl": "https://github.com/gaupoit/free-apis-collection", "verifiedDate": "2026-11-30"}, {"id": "fly-dead", "category": "watchlist", "name": "Fly.io (已取消永久免费)", "subtitle": "旧教程重灾区 · 避坑提示", "specs": "已于 2024 年 10 月取消永久免费额度，新账号仅提供短期试用", "cardRequired": true, "alwaysFree": false, "noSleep": true, "durationLabel": "已停免费层", "sleepLabel": "仅短期试用", "catchNote": "大量过时博客仍将其列为免费 VPS，实际新账号已无法长期免费白嫖。", "officialUrl": "https://fly.io/docs/about/pricing/", "sourceUrl": "https://www.mrplanb.com/datacenter/free-vps-tiers", "verifiedDate": "2026-11-28"}, {"id": "heroku-dead", "category": "watchlist", "name": "Heroku (已取消免费 Dynos)", "subtitle": "旧教程重灾区 · 避坑提示", "specs": "2022 年 11 月已彻底终止免费 Dynos 与免费数据库", "cardRequired": true, "alwaysFree": false, "noSleep": true, "durationLabel": "已停免费层", "sleepLabel": "纯付费平台", "catchNote": "现需绑定支付方式并按最低付费档计费，可改用 Render 或 Zeabur 替代。", "officialUrl": "https://www.heroku.com/pricing", "sourceUrl": "https://www.mrplanb.com/datacenter/free-vps-tiers", "verifiedDate": "2026-11-28"}, {"id": "glitch-dead", "category": "watchlist", "name": "Glitch & Cyclic (已关停)", "subtitle": "经典免费 Node 托管已下线", "specs": "两个曾广受欢迎的免费后端/全栈容器平台均已关闭服务", "cardRequired": false, "alwaysFree": false, "noSleep": false, "durationLabel": "服务已关停", "sleepLabel": "不可用", "catchNote": "切勿再参考旧版“免费部署机器人”教程，请迁移至 Cloudflare Workers 或 Render。", "officialUrl": "https://snapdeploy.dev/state-of-free-hosting", "sourceUrl": "https://snapdeploy.dev/state-of-free-hosting", "verifiedDate": "2026-09-28"}, {"id": "repo-free-for-dev", "category": "repos", "name": "ripienaar/free-for-dev", "subtitle": "GitHub 开发者免费服务鼻祖清单", "specs": "汇总全球面向 DevOps/开发者的免费 SaaS、PaaS、IaaS、DNS、监控与 API 资源", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "持续维护", "sleepLabel": "GitHub 仓库", "catchNote": "只收录至少提供 1 年或永久免费层的服务，不含单纯短期试用。", "officialUrl": "https://github.com/ripienaar/free-for-dev", "sourceUrl": "https://github.com/ripienaar/free-for-dev", "verifiedDate": "2026-12-01"}, {"id": "repo-awesome-freellm", "category": "repos", "name": "open-free-llm-api/awesome-freellm-apis", "subtitle": "6.1k+ Stars · 免费大模型 API 汇总", "specs": "收录 40+ 厂商 134+ 免费 LLM API 与密钥获取方式，支持 Claude Code / Cursor 一键配置", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "高频更新", "sleepLabel": "GitHub 仓库", "catchNote": "注意核对具体厂商的隐私条款与近期限流变动。", "officialUrl": "https://github.com/orgs/open-free-llm-api/repositories", "sourceUrl": "https://github.com/orgs/open-free-llm-api/repositories", "verifiedDate": "2026-12-02"}, {"id": "repo-free-llm", "category": "repos", "name": "raullenchai/free-llm-api-resources", "subtitle": "免费推理接口与试用额度追踪", "specs": "清晰区分“纯免费厂商”与“试用赠金厂商”，附带各家具体免费模型 ID 列表", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "持续维护", "sleepLabel": "GitHub 仓库", "catchNote": "部分实验模型会随时下线，建议配合多厂商路由使用。", "officialUrl": "https://github.com/raullenchai/free-llm-api-resources", "sourceUrl": "https://github.com/raullenchai/free-llm-api-resources", "verifiedDate": "2026-12-01"}, {"id": "repo-public-apis", "category": "repos", "name": "public-apis/public-apis", "subtitle": "全网最全免费公共 API 百科", "specs": "按天气、金融、地理、安全、测试等数十个分类整理的免费公共 API 集合", "cardRequired": false, "alwaysFree": true, "noSleep": true, "durationLabel": "社区维护", "sleepLabel": "GitHub 仓库", "catchNote": "部分第三方 API 的 HTTPS 或 CORS 状态可能随时间变化，接入前先测试连通性。", "officialUrl": "https://github.com/public-apis/public-apis", "sourceUrl": "https://github.com/public-apis/public-apis", "verifiedDate": "2026-11-30"}];
+
+/* ===== 常量 ===== */
+const LS = { fav:'devFreebies_favorites', claimed:'devFreebies_claimed', custom:'devFreebies_custom' };
+const CAT = {
+  all:{label:'全部资源', color:'#c6f24e'},
+  vps:{label:'免费 VPS / 云主机', color:'#4fd8e6'},
+  llm:{label:'免费 AI / LLM API', color:'#a89bff'},
+  api:{label:'免费公共 API', color:'#f5c451'},
+  watchlist:{label:'停服 / 缩水避坑', color:'#ff7a6b'},
+  repos:{label:'GitHub 开源源', color:'#8fd694'}
+};
+const FILTER_DEFS = [
+  {key:'noCard', label:'免信用卡'},
+  {key:'alwaysFree', label:'永久免费'},
+  {key:'noSleep', label:'无休眠'},
+  {key:'fav', label:'仅看收藏'},
+  {key:'claimed', label:'仅看已上车'}
+];
+
+/* ===== 状态 ===== */
+let state = {
+  search:'', category:'all', statFilter:null,
+  filters:{noCard:false, alwaysFree:false, noSleep:false, fav:false, claimed:false},
+  sort:'default',
+  favorites:new Set(), claimed:new Set(), custom:[]
+};
+
+function load(){
+  state.favorites = new Set(JSON.parse(localStorage.getItem(LS.fav)||'[]'));
+  state.claimed   = new Set(JSON.parse(localStorage.getItem(LS.claimed)||'[]'));
+  state.custom    = JSON.parse(localStorage.getItem(LS.custom)||'[]');
+}
+function save(){
+  localStorage.setItem(LS.fav, JSON.stringify([...state.favorites]));
+  localStorage.setItem(LS.claimed, JSON.stringify([...state.claimed]));
+  localStorage.setItem(LS.custom, JSON.stringify(state.custom));
+}
+
+/* 合并内置 + 自定义（自定义按 id 去重） */
+function allResources(){
+  const map = new Map();
+  RESOURCES.forEach(r=>map.set(r.id, r));
+  state.custom.forEach(r=>{ if(!map.has(r.id)) map.set(r.id, r); });
+  return [...map.values()];
+}
+
+/* ===== 工具 ===== */
+const $ = s=>document.querySelector(s);
+function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function isFav(id){ return state.favorites.has(id); }
+function isClaimed(id){ return state.claimed.has(id); }
+function animateCount(el, to){
+  const from = parseInt(el.dataset.v||'0',10)||0;
+  if(from===to){ el.textContent=to; return; }
+  const dur=650, t0=performance.now();
+  (function step(t){
+    const p=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-p,3);
+    el.textContent=Math.round(from+(to-from)*e);
+    if(p<1) requestAnimationFrame(step); else el.textContent=to;
+  })(performance.now());
+  el.dataset.v=to;
+}
+
+/* ===== 筛选 ===== */
+function matches(r){
+  if(state.category!=='all' && r.category!==state.category) return false;
+  if(state.statFilter){
+    if(state.statFilter==='available' && r.category==='watchlist') return false;
+    if(state.statFilter==='noCard' && r.cardRequired) return false;
+    if(state.statFilter==='alwaysFree' && !r.alwaysFree) return false;
+    if(state.statFilter==='claimed' && !isClaimed(r.id)) return false;
+  }
+  const f=state.filters;
+  if(f.noCard && r.cardRequired) return false;
+  if(f.alwaysFree && !r.alwaysFree) return false;
+  if(f.noSleep && !r.noSleep) return false;
+  if(f.fav && !isFav(r.id)) return false;
+  if(f.claimed && !isClaimed(r.id)) return false;
+  if(state.search){
+    const q=state.search.toLowerCase();
+    const hay=[r.name,r.subtitle,r.specs,r.catchNote].join(' ').toLowerCase();
+    if(!hay.includes(q)) return false;
+  }
+  return true;
+}
+function sortList(list){
+  const l=[...list];
+  if(state.sort==='nocard'){ l.sort((a,b)=>(a.cardRequired?1:0)-(b.cardRequired?1:0) || a.name.localeCompare(b.name,'zh')); }
+  else if(state.sort==='az'){ l.sort((
+a,b)=>a.name.localeCompare(b.name,'zh')); }
+  return l;
+}
+
+/* ===== 渲染 ===== */
+function renderStats(){
+  const $stats = $('#stats');
+  $stats.innerHTML = '';
+  const all = allResources();
+  const catTotal = all.filter(r=>r.category===state.category).length;
+  const data = [
+    {key:'available', lbl:'可用资源', sub:'非停服清单', color:'#c6f24e', calc:r=>r.category!=='watchlist'},
+    {key:'noCard', lbl:'免信用卡', sub:'无需绑定银行卡', color:'#4fd8e6', calc:r=>!r.cardRequired},
+    {key:'alwaysFree', lbl:'永久免费', sub:'无到期时间', color:'#a89bff', calc:r=>r.alwaysFree},
+    {key:'claimed', lbl:'我已上车', sub:'已标记收藏或上车', color:'#f5c451', calc:r=>isClaimed(r.id)}
+  ];
+  data.forEach(d=>{
+    const filtered = all.filter(r=>r.category===state.category && d.calc(r));
+    const count = filtered.length;
+    const pct = catTotal ? Math.round(count/catTotal*100) : 0;
+    const el = document.createElement('div');
+    el.className = 'stat';
+    if(state.statFilter === d.key) el.classList.add('active');
+    el.style.setProperty('--c', d.color);
+    el.innerHTML = `
+      <div class="num" data-v="${count}">${count}</div>
+      <div class="lbl">${d.lbl}</div>
+      <div class="sub">${d.sub}</div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+    `;
+    el.onclick = ()=>{
+      state.statFilter = state.statFilter === d.key ? null : d.key;
+      render();
+    };
+    $stats.appendChild(el);
+    setTimeout(()=>animateCount(el.querySelector('.num'), count), 50);
+  });
+}
+
+function renderCats(){
+  const $cats = $('#cats');
+  $cats.innerHTML = '';
+  Object.keys(CAT).forEach(k=>{
+    const c = CAT[k];
+    const count = allResources().filter(r=>r.category===k).length;
+    const el = document.createElement('button');
+    el.className = 'cat' + (state.category===k ? ' active':'');
+    el.style.setProperty('--c', c.color);
+    el.innerHTML = `
+      <span class="cd"></span>
+      ${c.label}
+      <span class="n">${count}</span>
+    `;
+    el.onclick = ()=>{
+      state.category = k;
+      state.statFilter = null;
+      render();
+    };
+    $cats.appendChild(el);
+  });
+}
+
+function renderFilters(){
+  const $filters = $('#filters');
+  $filters.innerHTML = '';
+  FILTER_DEFS.forEach(f=>{
+    const val = state.filters[f.key];
+    const el = document.createElement('div');
+    el.className = 'chip' + (val ? ' on':'');
+    el.innerHTML = `<span class="sw"></span>${f.label}`;
+    el.onclick = ()=>{
+      state.filters[f.key] = !val;
+      render();
+    };
+    $filters.appendChild(el);
+  });
+}
+
+function renderGrid(){
+  const $grid = $('#grid');
+  const $empty = $('#empty');
+  const $title = $('#secTitle');
+  const $shown = $('#shownCount');
+  const $total = $('#totalCount');
+  const $foot = $('#footCount');
+
+  const all = allResources();
+  const catRes = all.filter(r=>r.category===state.category);
+  const list = catRes.filter(matches).sort(sortList);
+
+  $grid.innerHTML = '';
+  $title.innerHTML = `${CAT[state.category].label} <span class="tag">▸</span>`;
+  $shown.textContent = list.length;
+  $total.textContent = catRes.length;
+  $foot.textContent = `共 ${all.length} 项 · 更新于 2026.12`;
+
+  if(list.length===0){
+    $empty.classList.add('show');
+    return;
+  }
+  $empty.classList.remove('show');
+
+  list.forEach((r,i)=>{
+    const card = document.createElement('div');
+    card.className = 'card reveal' + (isClaimed(r.id)?' claimed':'') + (isFav(r.id)?' fav':'');
+    card.style.setProperty('--c', CAT[r.category].color);
+
+    const favTxt = isFav(r.id) ? '已收藏' : '收藏';
+    const claimTxt = isClaimed(r.id) ? '已上车' : '标记上车';
+
+    let badges = '';
+    if(!r.cardRequired) badges += `<span class="badge ok">免卡</span>`;
+    else badges += `<span class="badge warn">需绑卡</span>`;
+    badges += `<span class="badge info">${r.alwaysFree?'永久免费':'限时/试用'}</span>`;
+    badges += `<span class="badge ${r.noSleep?'ok':'neutral'}">${r.noSleep?'不休眠':'可能休眠'}</span>`;
+    if(r.category==='watchlist') badges += `<span class="badge warn2">停服/避坑</span>`;
+
+    const catchHtml = r.catchNote ? `<div class="c-catch"><b>注意：</b>${esc(r.catchNote)}</div>` : '';
+    const detailHtml = `
+      <div class="c-detail">
+        <div>验证日期：${r.verifiedDate||'-'}</div>
+        ${r.sourceUrl ? `<a href="${esc(r.sourceUrl)}" target="_blank" rel="noopener">数据来源</a>`:''}
+      </div>
+    `;
+
+    card.innerHTML = `
+      <div class="c-head">
+        <div class="c-name">${esc(r.name)}</div>
+      </div>
+      <div class="c-sub">${esc(r.subtitle)}</div>
+      <div class="c-specs">${esc(r.specs)}</div>
+      <div class="c-badges">${badges}</div>
+      ${catchHtml}
+      ${detailHtml}
+      <div class="c-actions">
+        <button class="act fav ${isFav(r.id)?'on':''}" onclick="toggleFav('${r.id}')">${favTxt}</button>
+        <button class="act claim ${isClaimed(r.id)?'on':''}" onclick="toggleClaim('${r.id}')">${claimTxt}</button>
+        <a href="${esc(r.officialUrl)}" target="_blank" class="act go">直达官网</a>
+        <button class="act toggle" onclick="this.closest('.card').classList.toggle('open')">详情 <span class="ar">▶</span></button>
+      </div>
+    `;
+    $grid.appendChild(card);
+  });
+
+  // Reveal animation
+  const cards = $grid.querySelectorAll('.card');
+  let idx = 0;
+  const step = ()=>{
+    if(idx < cards.length){
+      cards[idx].classList.add('in');
+      idx++;
+      requestAnimationFrame(step);
+    }
+  };
+  requestAnimationFrame(step);
+}
+
+function render(){
+  renderStats();
+  renderCats();
+  renderFilters();
+  renderGrid();
+}
+
+/* ===== 全局操作 ===== */
+window.toggleFav = id=>{
+  if(state.favorites.has(id)) state.favorites.delete(id);
+  else state.favorites.add(id);
+  save(); render();
+};
+window.toggleClaim = id=>{
+  if(state.claimed.has(id)) state.claimed.delete(id);
+  else state.claimed.add(id);
+  save(); render();
+};
+function toast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+/* ===== 事件绑定 ===== */
+document.addEventListener('DOMContentLoaded', ()=>{
+  load();
+  render();
+
+  // Search debounce
+  let sTimer;
+  $('#search').addEventListener('input', e=>{
+    clearTimeout(sTimer);
+    sTimer = setTimeout(()=>{ state.search = e.target.value; render(); }, 200);
+  });
+
+  // Sort
+  $('#sort').addEventListener('change', e=>{ state.sort = e.target.value; render(); });
+
+  // Copy
+  $('#btnCopy').addEventListener('click', ()=>{
+    const all = allResources();
+    const list = all.filter(matches).sort(sortList);
+    navigator.clipboard.writeText(JSON.stringify(list, null, 2)).then(()=>{
+      toast(`已复制 ${list.length} 项 JSON`);
+    });
+  });
+
+  // Export
+  $('#btnExport').addEventListener('click', ()=>{
+    const data = {
+      exportedAt: new Date().toISOString(),
+      claimedIds: [...state.claimed],
+      favoriteIds: [...state.favorites],
+      resources: allResources()
+    };
+    const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'freebies-dashboard-backup.json';
+    a.click(); URL.revokeObjectURL(url);
+    toast('备份已导出');
+  });
+
+  // Modal
+  $('#btnAdd').onclick = ()=>$('#modal').classList.add('open');
+  $('#btnCancel').onclick = ()=>$('#modal').classList.remove('open');
+  $('#modal').onclick = e=>{ if(e.target===$('#modal')) $('#modal').classList.remove('open'); };
+
+  // Add Form
+  $('#addForm').onsubmit = e=>{
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const r = {
+      id: 'custom-'+Date.now(),
+      name: fd.get('name'),
+      category: fd.get('category'),
+      subtitle: fd.get('subtitle'),
+      specs: fd.get('specs'),
+      officialUrl: fd.get('officialUrl'),
+      catchNote: fd.get('catchNote'),
+      cardRequired: fd.get('cardRequired')===true,
+      alwaysFree: fd.get('alwaysFree')===true,
+      noSleep: fd.get('noSleep')===true,
+      durationLabel: fd.get('alwaysFree')==='on' ? '永久免费' : '限时/试用',
+      sleepLabel: fd.get('noSleep')==='on' ? '不休眠' : '可能休眠',
+      verifiedDate: new Date().toISOString().split('T')[0],
+      sourceUrl: ''
+    };
+    state.custom.push(r);
+    save();
+    $('#modal').classList.remove('open');
+    e.target.reset();
+    toast('已添加');
+    render();
+  };
+});
+</script>
+</body>
+</html>
