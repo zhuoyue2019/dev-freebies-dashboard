@@ -68,22 +68,6 @@
       "verifiedDate": "2026-06-22"
     },
     {
-      "id": "railway-free",
-      "category": "vps",
-      "name": "Railway (Trial + Free)",
-      "subtitle": "先 $5 试用后每月 $1 额度",
-      "specs": "新账号免卡获 $5（30天有效，最高 2 vCPU / 1 GB RAM）；之后转 Free 计划每月 $1 额度",
-      "cardRequired": false,
-      "alwaysFree": true,
-      "noSleep": true,
-      "durationLabel": "额度制续期",
-      "sleepLabel": "耗尽即停机",
-      "catchNote": "一旦 $5 试用或每月 $1 额度耗尽，容器将直接停止运行（数据保留 30 天）。",
-      "officialUrl": "https://railway.com/pricing",
-      "sourceUrl": "https://snapdeploy.dev/state-of-free-hosting",
-      "verifiedDate": "2026-09-28"
-    },
-    {
       "id": "azure-free",
       "category": "vps",
       "name": "Microsoft Azure Free",
@@ -292,6 +276,38 @@
       "verifiedDate": "2026-10-19"
     },
     {
+      "id": "cognition-swe21",
+      "category": "llm",
+      "name": "Cognition SWE-2.1",
+      "subtitle": "Devin 桌面端 / 命令行免费",
+      "specs": "Devin 自助计划在桌面端和命令行免费使用 SWE-2.1，免费至 2026 年 12 月 8 日（太平洋时间）；不适用于 Devin 云端会话，Ultrafast 不在内。",
+      "cardRequired": false,
+      "alwaysFree": false,
+      "noSleep": true,
+      "durationLabel": "免费至 12-08 PT",
+      "sleepLabel": "随时可用",
+      "catchNote": "12 月 9 日起恢复计费（$0.50/$2.50 每百万 tokens，至 2027 年 1 月 30 日）；在模型选择器里选 SWE-2.1 即可，无需单独领取。",
+      "officialUrl": "https://devin.ai",
+      "sourceUrl": "https://devin.ai",
+      "verifiedDate": "2026-12-08"
+    },
+    {
+      "id": "tencent-tokenhub",
+      "category": "llm",
+      "name": "腾讯云 TokenHub",
+      "subtitle": "新用户每模型 100 万 tokens",
+      "specs": "新用户免费体验包：每个语言模型 100 万 tokens，领取后 1 年内有效；活动截止 2026 年 12 月 31 日。需腾讯云账号实名认证并开通 TokenHub。",
+      "cardRequired": true,
+      "alwaysFree": false,
+      "noSleep": true,
+      "durationLabel": "限时至 12-31",
+      "sleepLabel": "随时可用",
+      "catchNote": "每次领取会冻结账户余额（混元语言模型 30 美元，其他语言模型 10 美元），删除推理端点后退还；每个账号每个模型限领一次，先扣免费额度。",
+      "officialUrl": "https://www.tencentcloud.com/ko/document/product/1300/80423",
+      "sourceUrl": "https://www.tencentcloud.com/ko/document/product/1300/80423",
+      "verifiedDate": "2026-12-08"
+    },
+    {
       "id": "jsonplaceholder",
       "category": "api",
       "name": "JSONPlaceholder",
@@ -418,6 +434,22 @@
       "officialUrl": "https://snapdeploy.dev/state-of-free-hosting",
       "sourceUrl": "https://snapdeploy.dev/state-of-free-hosting",
       "verifiedDate": "2026-09-28"
+    },
+    {
+      "id": "railway-free",
+      "category": "watchlist",
+      "name": "Railway (已封禁)",
+      "subtitle": "2026 年 12 月 2 日工作区被封 · 避坑",
+      "specs": "2026 年 12 月 2 日，工作区因跑代理/VPN 被封禁，4 个节点全部失效，不能再建资源和部署。",
+      "cardRequired": false,
+      "alwaysFree": false,
+      "noSleep": false,
+      "durationLabel": "已封禁不可用",
+      "sleepLabel": "不可用",
+      "catchNote": "不要再按旧教程注册 Railway 跑代理；免费档与试用均已不可用。",
+      "officialUrl": "https://railway.com/pricing",
+      "sourceUrl": "https://snapdeploy.dev/state-of-free-hosting",
+      "verifiedDate": "2026-12-08"
     },
     {
       "id": "repo-free-for-dev",
